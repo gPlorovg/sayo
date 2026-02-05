@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package sayo;
+
+service SayoService {
+  rpc StreamingRecognize(stream StreamingRecognizeRequest) returns (stream StreamingRecognizeResponse);
+  rpc Ping (PingRequest) returns (PingResponse);
+}
+
+message StreamingRecognizeRequest {
+  oneof streaming_request {
+    StreamingConfig config = 1;
+    bytes audio_content = 2; // raw PCM (OBS default: Float32, 48kHz)
+  }
+}
+
+message StreamingConfig {
+  // Model identifier defines the pipeline (e.g., "nemo-parakeet-ctc", "whisper-large-v3").
+  string model_id = 1;
+  
+  string language_code = 2;
+  
+  bool interim_results = 3;
+
+  // Optional: Describes the INCOMING audio format from the client.
+  // If omitted, server assumes defaults (e.g. 48000Hz, 1 channel).
+  int32 sample_rate_hertz = 4;
+  int32 audio_channel_count = 5;
+}
+
+message StreamingRecognizeResponse {
+  // The best transcript for this segment.
+  string transcript = 1;
+  
+  // True if the sentence is complete/final. False if it's a partial update.
+  bool is_final = 2;
+  
+  // 0.0 to 1.0 confidence of the model
+  float confidence = 3;
+  
+  // Optional metadata (e.g. latency)
+  map<string, string> metadata = 4;
+}
+
+message PingRequest {}
+message PingResponse {
+    string message = 1;
+}
