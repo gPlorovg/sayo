@@ -1,0 +1,53 @@
+# Sayo Backend Configuration
+
+service:
+  port: 50051
+
+cluster:
+  head_ip: "localhost"
+  redis_port: 6379
+
+models:
+  # ── NeMo FastConformer (English, streaming) ─────────────────────────
+  nemo-fastconformer:
+    id: "stt_en_fastconformer_hybrid_large_streaming_480ms"
+    type: "nemo_fastconformer"
+    sample_rate: 16000
+    description: "NeMo FastConformer Hybrid CTC+RNNT, streaming 480ms look-ahead"
+    language_code: "en"
+    can_stream: true
+    latency: 0.08
+
+  # ── Sber GigaAM-v3 (Russian, offline / pseudo-streaming) ───────────
+  gigaam-rnnt:
+    id: "e2e_rnnt"
+    type: "gigaam"
+    sample_rate: 16000
+    description: "GigaAM-v3 RNN-T with punctuation (Russian)"
+    language_code: "ru"
+    can_stream: false    # pseudo-streaming via buffered adapter
+    latency: 0.5
+
+  gigaam-ctc:
+    id: "ctc"
+    type: "gigaam"
+    sample_rate: 16000
+    description: "GigaAM-v3 CTC (Russian, no punctuation)"
+    language_code: "ru"
+    can_stream: false
+    latency: 0.3
+
+  # ── Mock (for testing without GPU) ─────────────────────────────────
+  mock:
+    id: "mock"
+    type: "mock"
+    sample_rate: 16000
+    description: "Fake adapter for CI / load testing"
+    language_code: "any"
+    can_stream: true
+    latency: 0.0
+
+# Base Silero VAD parameters
+vad:
+  threshold: 0.5
+  min_silence_duration_ms: 100

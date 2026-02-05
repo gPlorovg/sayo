@@ -26,6 +26,13 @@ message StreamingConfig {
   // If omitted, server assumes defaults (e.g. 48000Hz, 1 channel).
   int32 sample_rate_hertz = 4;
   int32 audio_channel_count = 5;
+
+  // VAD Configuration passed from Client (User Request)
+  float vad_threshold = 6;              // e.g. 0.5
+  int32 vad_min_silence_duration_ms = 7; // e.g. 500
+
+  // Testing mode: If true, server acknowledges audio but runs NO model.
+  bool dry_run = 8;
 }
 
 message StreamingRecognizeResponse {
