@@ -1,12 +1,3 @@
-# Sayo Backend Configuration
-
-service:
-  port: 50051
-
-cluster:
-  head_ip: "localhost"
-  redis_port: 6379
-
 models:
   # ── NeMo FastConformer (English, streaming) ─────────────────────────
   nemo-fastconformer:
