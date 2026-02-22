@@ -1,0 +1,69 @@
+# Переменные окружения и секреты
+.env
+.env.*
+!.env.example
+
+# Виртуальные окружения
+venv/
+env/
+.env/
+.venv/
+env.bak/
+venv.bak/
+
+# Кэш Python и скомпилированные файлы
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Логи
+*.log
+logs/
+
+# БД
+*.sqlite3
+db.sqlite3
+
+# Django медиа и статика (если собирается локально)
+media/
+staticfiles/
+static_root/
+
+# Machine Learning и датасеты (test_stand)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+*.hdf5
+models/weights/
+datasets/
+data/
+outputs/
+
+# Jupyter Notebooks (часто используются для ресерча)
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# Тесты и покрытие
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+nosetests.xml
+coverage.xml
+
+# Сборки и пакеты
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Настройки IDE и редакторов
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
