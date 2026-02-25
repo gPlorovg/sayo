@@ -1,95 +1,191 @@
-# Walkthrough: STT Adapter Layer & Test Bench
+# Test Stand — STT Model Testing Toolkit
 
-## What was built
+Инструмент разработчика для тестирования STT-моделей. Использует `server/model_manager` из основного кода, но имеет **строго изолированное окружение** (свой `requirements.txt`, свой Docker-образ).
 
-An abstract adapter layer for STT models with a plug-and-play test bench.
-
-### New Files (10)
-
-| File | Purpose |
-|---|---|
-| [base.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/base.py) | [BaseSTTModel](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/base.py#66-162) ABC + [STTConfig](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/base.py#23-42) / [STTResult](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/base.py#44-62) dataclasses |
-| [registry.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/registry.py) | [ModelRegistry](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/registry.py#26-88) factory with `@register` decorator |
-| [mock_adapter.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/mock_adapter.py) | GPU-free mock adapter for testing |
-| [nemo_fastconformer.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/nemo_fastconformer.py) | NVIDIA NeMo FastConformer adapter (cache-aware streaming) |
-| [gigaam_adapter.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/gigaam_adapter.py) | Sber GigaAM-v3 adapter (buffered pseudo-streaming) |
-| [__init__.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/models/__init__.py) | Package exports |
-| [runner.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/bench/runner.py) | CLI bench runner (offline + streaming modes) |
-| [test_models.py](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/src/tests/test_models.py) | 11 unit tests |
-
-### Modified Files (2)
-| File | Changes |
-|---|---|
-| [config.yaml](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/config.yaml) | Added nemo-fastconformer, gigaam-rnnt, gigaam-ctc, mock entries |
-| [requirements.txt](file:///c:/Users/Plorov/Documents/FinalPaper/Research/backend/requirements.txt) | Added numpy, soundfile, pytest |
-
-## Architecture
-
-```mermaid
-classDiagram
-    class BaseSTTModel {
-        <<abstract>>
-        +load(config: STTConfig)
-        +transcribe(audio: ndarray) STTResult
-        +transcribe_stream(chunks) Iterator~STTResult~
-        +unload()
-        +is_loaded: bool
-        +model_info: dict
-        +transcribe_timed(audio) STTResult
-    }
-    class MockSTTAdapter
-    class NemoFastConformerAdapter
-    class GigaAMAdapter
-    class ModelRegistry {
-        +register(type) decorator
-        +create(type) BaseSTTModel
-        +list_available() list
-    }
-
-    BaseSTTModel <|-- MockSTTAdapter
-    BaseSTTModel <|-- NemoFastConformerAdapter
-    BaseSTTModel <|-- GigaAMAdapter
-    ModelRegistry --> BaseSTTModel : creates
-```
-
-## Test Results
+## Структура
 
 ```
-11 passed in 0.94s
+test_stand/
+├── Makefile                    # build / run / test команды
+├── Dockerfile                  # Сборка контейнера
+├── docker-compose.test.yml     # Интеграционные тесты (сервер + клиент)
+├── entrypoint.sh               # Установка зависимостей модели при старте
+├── requirements.txt            # Базовые зависимости стенда (без моделей!)
+├── codegen.py                  # Генерация gRPC stubs из sayo.proto
+├── generated/                  # Сгенерированные proto-стабы
+│   ├── __init__.py
+│   ├── sayo_pb2.py
+│   └── sayo_pb2_grpc.py
+├── stand/
+│   ├── __init__.py
+│   ├── server.py               # gRPC сервер (обёртка над ModelRepository)
+│   ├── plugin_sim.py           # Имитация плагина (gRPC клиент)
+│   └── runner.py               # CLI bench runner (локальное тестирование)
+├── tests/
+│   ├── __init__.py
+│   ├── test_models.py          # Unit-тесты (mock адаптер, registry, repo)
+│   └── test_integration.py     # Интеграционные тесты (через gRPC)
+└── logs/                       # Логи интеграционных тестов
 ```
 
-- 4 registry tests (registration, creation, unknown type, sorted listing)
-- 7 mock adapter tests (lifecycle, transcribe, streaming, model_info, timed)
+## Быстрый старт
 
-## Bench Runner Output (streaming mock)
+```bash
+cd test_stand
 
-```
-=== Summary ===
-  adapter         : mock
-  audio_sec       : 5.0
-  load_sec        : 0.0
-  mode            : streaming
+# 1. Собрать и проверить базовую работу (unit-тесты на mock)
+make build
 
-transcript                       | is_final | latency_ms | wall_ms
----------------------------------+----------+------------+--------
-[MOCK partial #1] 0.48s          | False    | 0.0        | 0
-[MOCK partial #2] 0.48s          | False    | 0.0        | 0
-...
-[MOCK final] 11 chunks processed | True     | 0.0        | 0
+# 2. Запустить сервер с конкретной моделью
+make run MODEL=mock DEVICE=cpu
+
+# 3. Интеграционные тесты (server + plugin simulator)
+make test MODEL=mock
 ```
 
-## Adding a New Model
+## Makefile команды
+
+| Команда | Описание |
+|---------|----------|
+| `make build` | Сборка Docker-образа + юнит-тесты на mock-адаптере |
+| `make run MODEL=<id> DEVICE=<cpu\|cuda>` | Запуск gRPC сервера с моделью |
+| `make test MODEL=<id>` | Интеграционные тесты через docker-compose |
+| `make clean` | Удаление контейнеров и образов |
+
+### Примеры
+
+```bash
+# Тест с мок-моделью (без GPU)
+make run MODEL=mock
+
+# Запуск NeMo на GPU
+make run MODEL=nemo-fastconformer DEVICE=cuda
+
+# Интеграционные тесты с GigaAM
+make test MODEL=gigaam-rnnt DEVICE=cuda
+```
+
+---
+
+## Управление зависимостями моделей
+
+### Проблема
+
+Каждая модель тянет за собой свой набор тяжёлых зависимостей:
+- **NeMo FastConformer** → `nemo_toolkit[asr]`, `torch`, CUDA
+- **GigaAM** → `gigaam` (из git), `torch`, `soundfile`
+- **Mock** → только `numpy`
+
+Смешивать их в одном `requirements.txt` нельзя: конфликты версий, раздувание образа, долгая сборка.
+
+### Решение: Динамическая установка через ModelRepository
+
+Зависимости описаны прямо в `config.yaml` рядом с определением модели. `ModelRepository` умеет их парсить и выдавать. При старте контейнера `entrypoint.sh` запрашивает у репозитория список зависимостей для конкретной модели и ставит только их.
+
+#### Способ 1: Inline packages (прямо в конфиге)
+
+```yaml
+models:
+  mock:
+    id: "mock"
+    type: "mock"
+    dependencies:
+      packages:
+        - "numpy>=1.24.0"
+```
+
+Плюсы: всё в одном месте, не надо заводить доп. файлы.  
+Минусы: при большом количестве зависимостей конфиг раздувается.
+
+#### Способ 2: requirements_file (ссылка на файл)
+
+```yaml
+models:
+  gigaam-rnnt:
+    id: "e2e_rnnt"
+    type: "gigaam"
+    dependencies:
+      requirements_file: "adapters/gigaam_requirements.txt"
+      weights:
+        - "./weights/gigaam_rnnt.pt"
+```
+
+Файл `adapters/gigaam_requirements.txt` лежит рядом с адаптером:
+
+```
+gigaam @ git+https://github.com/salute-developers/GigaAM.git
+torch>=2.1.0
+soundfile>=0.12.0
+```
+
+Плюсы: зависимости версионируются вместе с адаптером, стандартный pip-формат.  
+Минусы: нужно следить за синхронизацией (конфиг ↔ файл).
+
+#### Способ 3: Комбинированный (рекомендуемый)
+
+```yaml
+dependencies:
+  packages:           # Быстрые / лёгкие зависимости
+    - "soundfile>=0.12.0"
+  requirements_file: "adapters/gigaam_requirements.txt"  # Тяжёлые
+  weights:            # Локальные файлы весов
+    - "./weights/gigaam_rnnt.pt"
+```
+
+`ModelRepository.get_all_packages(name)` мержит оба списка (inline + файл), убирает дубли, и возвращает единый список для `pip install`.
+
+### Файлы весов
+
+Поле `weights` — это список путей к файлам весов (относительно `model_manager/`). Репозиторий резолвит их в абсолютные пути через `get_weights_paths(name)`. Это позволяет:
+- Проверять наличие весов перед запуском
+- Монтировать в Docker-контейнер только нужные файлы
+- Не хранить веса в git (они в `.gitignore`)
+
+### API для работы с зависимостями
 
 ```python
-from src.models import BaseSTTModel, ModelRegistry, STTConfig, STTResult
+from server.model_manager import ModelRepository
 
-@ModelRegistry.register("my_new_model")
-class MyAdapter(BaseSTTModel):
-    def load(self, config: STTConfig) -> None: ...
-    def transcribe(self, audio) -> STTResult: ...
-    def transcribe_stream(self, chunks) -> Iterator[STTResult]: ...
-    def unload(self) -> None: ...
-    # + is_loaded, model_info properties
+repo = ModelRepository.from_config("server/model_manager/config.yaml")
+
+# Все pip-пакеты (inline + requirements_file)
+packages = repo.get_all_packages("gigaam-rnnt")
+# → ["gigaam @ git+https://...", "torch>=2.1.0", "soundfile>=0.12.0"]
+
+# Пути к весам (абсолютные)
+weights = repo.get_weights_paths("gigaam-rnnt")
+# → [PosixPath("/app/server/model_manager/weights/gigaam_rnnt.pt")]
+
+# Сырой объект зависимостей
+deps = repo.get_dependencies("gigaam-rnnt")
+# → ModelDependencies(packages=[...], weights=[...], requirements_file="...")
 ```
 
-Then test: `python -m src.bench.runner --model my_new_model --audio test.wav`
+---
+
+## Plugin Simulator
+
+Имитация OBS-плагина: gRPC клиент, который отправляет `StreamingConfig` + поток аудио-чанков через `StreamingRecognize` и логирует все ответы.
+
+```bash
+# Прямой запуск (если сервер уже работает)
+python -m test_stand.stand.plugin_sim \
+    --host localhost --port 50051 \
+    --model mock \
+    --audio test.wav \
+    --chunk-ms 100
+
+# Без аудио (тишина)
+python -m test_stand.stand.plugin_sim --model mock
+```
+
+---
+
+## Доступные модели
+
+| Ключ | ID | Тип | Язык | Стриминг |
+|------|----|-----|------|----------|
+| `mock` | mock | mock | any | ✓ |
+| `nemo-fastconformer` | stt_en_fast... | nemo_fastconformer | en | ✓ |
+| `gigaam-rnnt` | e2e_rnnt | gigaam | ru | ✗ (pseudo) |
+| `gigaam-ctc` | ctc | gigaam | ru | ✗ |

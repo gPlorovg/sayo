@@ -47,8 +47,7 @@ if str(_project_root) not in sys.path:
     sys.path.insert(0, str(_project_root))
 
 # ── Import adapters (triggers auto-registration via decorators) ──────────
-from src.models import ModelRegistry, STTConfig, STTResult  # noqa: E402
-import src.models.mock_adapter       # noqa: F401, E402
+from server.model_manager import ModelRegistry, STTConfig, STTResult  # noqa: E402
 # Heavy adapters are imported lazily below to avoid crashing
 # when their dependencies are not installed.
 
@@ -158,8 +157,8 @@ def _try_import_adapter(model_type: str):
     """Attempt to import the adapter module, emitting a warning on failure."""
     import importlib
     module_map = {
-        "nemo_fastconformer": "src.models.nemo_fastconformer",
-        "gigaam": "src.models.gigaam_adapter",
+        "nemo_fastconformer": "server.model_manager.adapters.nemo_fastconformer",
+        "gigaam": "server.model_manager.adapters.gigaam_adapter",
     }
     mod_name = module_map.get(model_type)
     if mod_name:

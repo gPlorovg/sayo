@@ -1,0 +1,36 @@
+# ============================================================================
+# Per-Model Dockerfile
+# ============================================================================
+# Thin layer on top of the base test-stand image.
+# Bakes in:
+#   - Model-specific pip dependencies
+#   - Adapter .py file (so base image doesn't need rebuild)
+#
+# Configs and weights are still mounted at runtime.
+#
+# Usage:
+#   docker build -t test-stand:nemo-fastconformer \
+#       --build-arg MODEL_DEPS="nemo_toolkit[asr] torch" \
+#       --build-arg ADAPTER_FILE=nemo_fastconformer.py \
+#       -f Dockerfile.model ..
+# ============================================================================
+
+ARG BASE_IMAGE=test-stand:latest
+FROM ${BASE_IMAGE}
+
+ARG MODEL_DEPS=""
+ARG ADAPTER_FILE=""
+
+# Install model-specific pip packages
+RUN if [ -n "${MODEL_DEPS}" ]; then \
+    echo "Installing: ${MODEL_DEPS}" && \
+    pip install --no-cache-dir ${MODEL_DEPS}; \
+    fi
+
+# Copy adapter into the image (so base image doesn't need rebuild
+# when only the adapter changes)
+COPY server/model_manager/adapters/${ADAPTER_FILE} \
+    /app/server/model_manager/adapters/${ADAPTER_FILE}
+
+# models/ is mounted at runtime — configs + weights
+VOLUME /app/models

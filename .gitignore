@@ -1,3 +1,9 @@
+# Старые файлы для референса
+old_sayo/*
+
+# Сгенерированные proto файлы
+server/backend/src/generated/*
+
 # Переменные окружения и секреты
 .env
 .env.*
@@ -30,14 +36,15 @@ media/
 staticfiles/
 static_root/
 
-# Machine Learning и датасеты (test_stand)
+# Machine Learning weights (per-model dirs: models/<name>/weights/)
+models/*/weights/
 *.pt
 *.pth
 *.ckpt
 *.onnx
+*.nemo
 *.h5
 *.hdf5
-models/weights/
 datasets/
 data/
 outputs/

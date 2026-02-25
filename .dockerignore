@@ -1,0 +1,15 @@
+# ── Docker build context exclusions ──────────────────────────────────
+# Whitelist approach: exclude everything, include only what's needed.
+# Build context is the project root (.. from test_stand/).
+
+# Exclude everything by default
+*
+
+# Include what Dockerfile and Dockerfile.model need
+!server/
+!test_stand/
+
+# Exclude caches inside included dirs
+**/__pycache__
+**/*.pyc
+**/.pytest_cache

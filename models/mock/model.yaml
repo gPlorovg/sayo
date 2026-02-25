@@ -1,0 +1,26 @@
+# ============================================================================
+# Mock — model configuration (for CI / load testing)
+# ============================================================================
+
+# Metadata
+id: "mock"
+adapter: "mock"
+description: "Fake adapter for CI / load testing"
+
+# Model properties
+language_code: "any"
+sample_rate: 16000
+can_stream: true
+
+latency: 0.0 # estimated for user reference
+
+# Dependencies (minimal — only numpy)
+dependencies:
+  packages:
+    - "numpy>=1.24.0"
+
+# Runtime hints
+runtime:
+  min_vram_gb: 0.0
+  max_batch_size: 128
+  quantization: null

@@ -1,14 +1,14 @@
 # ── Runtime dependencies ──────────────────────────────────────────────
-grpcio==1.60.0
-protobuf==4.25.1
-ray[default]==2.9.0
-pyyaml
-numpy
-soundfile
+grpcio>=1.60.0
+protobuf>=4.25.0
+ray[default]>=2.9.0
+pyyaml>=6.0
+numpy>=1.24.0
+soundfile>=0.12.0
 
-# ── Development / Testing ────────────────────────────────────────────
-grpcio-tools==1.60.0
-pytest
+# ── Development / Code generation ────────────────────────────────────
+grpcio-tools>=1.60.0
+pytest>=7.0.0
 
 # ── Model-specific (install as needed) ───────────────────────────────
 # NVIDIA NeMo:  pip install nemo_toolkit[asr]

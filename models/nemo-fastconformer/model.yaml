@@ -1,0 +1,47 @@
+# ============================================================================
+# NeMo FastConformer — model configuration
+# ============================================================================
+#
+# NVIDIA NeMo FastConformer Hybrid CTC+RNNT.
+# Cache-aware streaming with 480 ms look-ahead.
+#
+# NGC: https://catalog.ngc.nvidia.com/orgs/nvidia/teams/nemo/models/
+#       stt_en_fastconformer_hybrid_large_streaming_480ms
+#
+# Adapter: server/model_manager/adapters/nemo_fastconformer.py
+# ============================================================================
+
+# Metadata
+id: "stt_en_fastconformer_hybrid_large_streaming_480ms"
+adapter: "nemo_fastconformer"
+description: "NeMo FastConformer Hybrid CTC+RNNT, streaming 480ms look-ahead"
+
+# Model properties
+language_code: "en"
+sample_rate: 16000
+can_stream: true
+
+latency: 0.08 # estimated streaming latency (seconds)
+
+# Extra parameters passed to adapter via STTConfig.extra
+decoder_type: "rnnt"        # "rnnt" or "ctc"
+chunk_ms: 560               # lookahead (480) + encoder step (80)
+chunk_samples: 8960          # sample_rate * chunk_ms / 1000
+
+# Dependencies
+dependencies:
+  packages:
+    - "nemo_toolkit[asr]>=2.0.0"
+    - "torch>=2.1.0"
+    - "torchaudio>=2.1.0"
+    - "soundfile>=0.12.0"
+  system_packages:
+    - "libsndfile1"
+  weights:
+    - "weights/sayo.nemo"
+
+# Runtime hints (used by distributed scheduler in the future)
+runtime:
+  min_vram_gb: 4.0
+  max_batch_size: 8
+  quantization: null

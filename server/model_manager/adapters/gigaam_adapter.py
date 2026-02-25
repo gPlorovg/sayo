@@ -28,8 +28,8 @@ from typing import Iterator
 
 import numpy as np
 
-from .base import BaseSTTModel, STTConfig, STTResult
-from .registry import ModelRegistry
+from ..base import BaseSTTModel, STTConfig, STTResult
+from ..registry import ModelRegistry
 
 logger = logging.getLogger(__name__)
 

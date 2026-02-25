@@ -1,0 +1,31 @@
+# ============================================================================
+# GigaAM CTC — model configuration
+# ============================================================================
+
+# Metadata
+id: "gigaam_ctc"
+adapter: "gigaam"
+description: "GigaAM-v3 CTC (Russian, no punctuation)"
+
+# Model properties
+language_code: "ru"
+sample_rate: 16000
+can_stream: false
+
+latency: 0.3 # estimated for user reference
+
+
+# Dependencies
+dependencies:
+  requirements_file: "requirements.txt"
+  weights:
+    - "weights/gigaam_ctc.pt"
+  system_packages:
+    - "libsndfile1"
+    - "git"
+
+# Runtime hints
+runtime:
+  min_vram_gb: 2.5
+  max_batch_size: 8
+  quantization: null

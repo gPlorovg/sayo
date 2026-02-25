@@ -1,0 +1,29 @@
+# ============================================================================
+# Global Model Configuration
+# ============================================================================
+# This file contains global settings and the list of enabled models.
+# Individual model configs live in models/<model-name>/model.yaml
+#
+# Workflow for adding a new model:
+#   1. mkdir models/<model-name>
+#   2. Create models/<model-name>/model.yaml (see existing models for schema)
+#   3. Place weights into models/<model-name>/weights/
+#   4. (Optional) Create models/<model-name>/requirements.txt
+#   5. The ModelRepository auto-discovers all models/<name>/model.yaml
+# ============================================================================
+
+defaults:
+  device: "cuda"
+  sample_rate: 16000
+
+# Optional: restrict which models are active.
+# If omitted or empty, ALL discovered models are enabled.
+# enabled_models:
+#   - "nemo-fastconformer"
+#   - "gigaam-rnnt"
+#   - "mock"
+
+# Base VAD parameters (shared across all models)
+vad:
+  threshold: 0.5
+  min_silence_duration_ms: 100

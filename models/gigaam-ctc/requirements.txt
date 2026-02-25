@@ -1,0 +1,4 @@
+# GigaAM CTC uses the same dependencies as GigaAM RNN-T
+gigaam @ git+https://github.com/salute-developers/GigaAM.git
+torch>=2.1.0
+soundfile>=0.12.0
