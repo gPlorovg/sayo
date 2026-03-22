@@ -5,34 +5,32 @@
 ## Структура
 
 ```
-test_stand/
-├── Makefile                    # build / run / test команды
-├── Dockerfile                  # Сборка контейнера
-├── docker-compose.test.yml     # Интеграционные тесты (сервер + клиент)
-├── entrypoint.sh               # Установка зависимостей модели при старте
-├── requirements.txt            # Базовые зависимости стенда (без моделей!)
-├── codegen.py                  # Генерация gRPC stubs из sayo.proto
-├── generated/                  # Сгенерированные proto-стабы
-│   ├── __init__.py
-│   ├── sayo_pb2.py
-│   └── sayo_pb2_grpc.py
-├── stand/
-│   ├── __init__.py
-│   ├── server.py               # gRPC сервер (обёртка над ModelRepository)
-│   ├── plugin_sim.py           # Имитация плагина (gRPC клиент)
-│   └── runner.py               # CLI bench runner (локальное тестирование)
-├── tests/
-│   ├── __init__.py
-│   ├── test_models.py          # Unit-тесты (mock адаптер, registry, repo)
-│   └── test_integration.py     # Интеграционные тесты (через gRPC)
-└── logs/                       # Логи интеграционных тестов
+Research/                           # Корень проекта
+├── Makefile                        # build / run / test команды (главная точка входа)
+├── models/                         # Конфиги и веса моделей
+├── server/                         # Серверный код + model_manager
+└── test_stand/
+    ├── Dockerfile                  # Сборка контейнера
+    ├── docker-compose.test.yml     # Интеграционные тесты (сервер + клиент)
+    ├── entrypoint.sh               # Установка зависимостей модели при старте
+    ├── requirements.txt            # Базовые зависимости стенда (без моделей!)
+    ├── stand/
+    │   ├── __init__.py
+    │   ├── server.py               # gRPC сервер (обёртка над ModelRepository)
+    │   ├── plugin_sim.py           # Имитация плагина (gRPC клиент)
+    │   └── runner.py               # CLI bench runner (локальное тестирование)
+    ├── tests/
+    │   ├── __init__.py
+    │   ├── test_models.py          # Unit-тесты (mock адаптер, registry, repo)
+    │   └── test_integration.py     # Интеграционные тесты (через gRPC)
+    └── logs/                       # Логи интеграционных тестов
 ```
 
 ## Быстрый старт
 
-```bash
-cd test_stand
+Все команды запускаются **из корня проекта**:
 
+```bash
 # 1. Собрать и проверить базовую работу (unit-тесты на mock)
 make build
 
@@ -80,7 +78,7 @@ make test MODEL=gigaam-rnnt DEVICE=cuda
 
 ### Решение: Динамическая установка через ModelRepository
 
-Зависимости описаны прямо в `config.yaml` рядом с определением модели. `ModelRepository` умеет их парсить и выдавать. При старте контейнера `entrypoint.sh` запрашивает у репозитория список зависимостей для конкретной модели и ставит только их.
+Зависимости описаны прямо в `model.yaml` рядом с определением модели. `ModelRepository` умеет их парсить и выдавать. При старте контейнера `entrypoint.sh` запрашивает у репозитория список зависимостей для конкретной модели и ставит только их.
 
 #### Способ 1: Inline packages (прямо в конфиге)
 
@@ -146,7 +144,7 @@ dependencies:
 ```python
 from server.model_manager import ModelRepository
 
-repo = ModelRepository.from_config("server/model_manager/config.yaml")
+repo = ModelRepository.from_model_dir("models")
 
 # Все pip-пакеты (inline + requirements_file)
 packages = repo.get_all_packages("gigaam-rnnt")

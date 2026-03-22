@@ -5,6 +5,8 @@
 #  make build                       — Build base image + run unit tests
 #  make run   MODEL=mock DEVICE=cpu — Start gRPC server with specified model
 #  make test  MODEL=mock            — Integration tests (server + plugin sim)
+#  make wizard                      — Interactive scaffold wizard (rich CLI)
+#  make new-model MODEL=… ADAPTER=… — Scaffold a new model (non-interactive)
 #  make list-models                 — List all discovered models
 #  make validate                    — Validate all model configs
 #  make model-info MODEL=mock       — Show full info for a model
@@ -21,9 +23,8 @@ ADAPTER ?= $(MODEL)
 DEVICE  ?= cpu
 PORT    ?= 50051
 
-IMAGE_NAME    = test-stand
-COMPOSE_FILE  = docker-compose.test.yml
-PROJECT_ROOT  = $(shell cd .. && pwd)
+IMAGE_NAME    = sayo
+COMPOSE_FILE  = test_stand/docker-compose.test.yml
 
 # ── build ────────────────────────────────────────────────────────────
 # Builds the base Docker image (core deps + codegen).
@@ -32,7 +33,7 @@ build:
 	docker build \
 		-t $(IMAGE_NAME):latest \
 		-f Dockerfile \
-		..
+		.
 	@echo "✓ Base image built: $(IMAGE_NAME):latest"
 
 # ── build-model ──────────────────────────────────────────────────────
@@ -42,17 +43,8 @@ build:
 .PHONY: build-model
 build-model:
 	@echo "─ Resolving deps for '$(MODEL)'..."
-	$(eval MODEL_DEPS := $(shell docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
-		--entrypoint "" \
-		$(IMAGE_NAME):latest \
-		python3 -m server.model_manager.deps_resolver \
-			--models-dir /app/models --model $(MODEL) --pip))
-	$(eval ADAPTER_KEY := $(shell docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
-		--entrypoint "" \
-		$(IMAGE_NAME):latest \
-		python3 -c "import yaml; print(yaml.safe_load(open('/app/models/$(MODEL)/model.yaml'))['adapter'])"))
+	$(eval MODEL_DEPS := $(shell PYTHONPATH=. python3 -m server.model_manager.deps_resolver --models-dir models --model $(MODEL) --pip))
+	$(eval ADAPTER_KEY := $(shell python3 -c "import yaml; print(yaml.safe_load(open('models/$(MODEL)/model.yaml'))['adapter'])"))
 	@echo "  Adapter:  $(ADAPTER_KEY).py"
 	@echo "  Packages: $(MODEL_DEPS)"
 	@echo "─ Building $(IMAGE_NAME):$(MODEL)..."
@@ -62,7 +54,7 @@ build-model:
 		--build-arg "MODEL_DEPS=$(MODEL_DEPS)" \
 		--build-arg "ADAPTER_FILE=$(ADAPTER_KEY).py" \
 		-f Dockerfile.model \
-		..
+		.
 	@echo "✓ Model image built: $(IMAGE_NAME):$(MODEL)"
 
 # ── build-all ────────────────────────────────────────────────────────
@@ -71,7 +63,7 @@ build-model:
 build-all: build
 	@echo "─ Building per-model images for all models..."
 	@for model in $$(docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		$(IMAGE_NAME):latest \
 		python3 -m server.model_manager.deps_resolver \
@@ -90,7 +82,7 @@ build-all: build
 check:
 	@echo "─ Validate configs ────────────────────────────────────"
 	docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		$(IMAGE_NAME):latest \
 		python -m server.model_manager.deps_resolver \
@@ -98,7 +90,7 @@ check:
 	@echo ""
 	@echo "─ Unit tests ──────────────────────────────────────────"
 	docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		$(IMAGE_NAME):latest \
 		python -m pytest test_stand/tests/test_models.py -v --tb=short
@@ -107,7 +99,7 @@ check:
 	@echo ""
 	@echo "─ Discovered models ───────────────────────────────────"
 	docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		$(IMAGE_NAME):latest \
 		python -m server.model_manager.deps_resolver \
@@ -130,19 +122,19 @@ ifeq ($(DEVICE),cuda)
 	docker run --rm -it \
 		--gpus all \
 		-p $(PORT):50051 \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		-e STAND_MODEL=$(MODEL) \
 		-e STAND_DEVICE=$(DEVICE) \
 		-e STAND_PORT=50051 \
-		$(IMAGE_NAME):latest
+		$(IMAGE_NAME):$(MODEL)
 else
 	docker run --rm -it \
 		-p $(PORT):50051 \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		-e STAND_MODEL=$(MODEL) \
 		-e STAND_DEVICE=$(DEVICE) \
 		-e STAND_PORT=50051 \
-		$(IMAGE_NAME):latest
+		$(IMAGE_NAME):$(MODEL)
 endif
 
 # ── test ─────────────────────────────────────────────────────────────
@@ -154,20 +146,21 @@ test:
 	@echo "  Integration tests"
 	@echo "  Model:  $(MODEL)"
 	@echo "  Device: $(DEVICE)"
+	@echo "  Image:  $(IMAGE_NAME):$(MODEL)"
 	@echo "══════════════════════════════════════════════"
-	@mkdir -p logs
-	MODEL=$(MODEL) DEVICE=$(DEVICE) \
+	@mkdir -p test_stand/logs
+	MODEL=$(MODEL) DEVICE=$(DEVICE) TEST_IMAGE=$(IMAGE_NAME):$(MODEL) \
 		docker compose -f $(COMPOSE_FILE) up \
 		--abort-on-container-exit --exit-code-from test-runner
 	@echo ""
-	@echo "Test logs saved to ./logs/"
+	@echo "Test logs saved to ./test_stand/logs/"
 
 # ── list-models ──────────────────────────────────────────────────────
 # List all discovered models from models/ directory.
 .PHONY: list-models
 list-models:
 	@docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		-e PYTHONPATH=/app \
 		$(IMAGE_NAME):latest \
@@ -179,7 +172,7 @@ list-models:
 .PHONY: validate
 validate:
 	@docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		-e PYTHONPATH=/app \
 		$(IMAGE_NAME):latest \
@@ -191,7 +184,7 @@ validate:
 .PHONY: model-info
 model-info:
 	@docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		-e PYTHONPATH=/app \
 		$(IMAGE_NAME):latest \
@@ -209,28 +202,29 @@ dev:
 	@echo "  Model:  $(MODEL)"
 	@echo "  Device: $(DEVICE)"
 	@echo "  Port:   $(PORT)"
+	@echo "  Image:  $(IMAGE_NAME):$(MODEL)"
 	@echo "══════════════════════════════════════════════"
 ifeq ($(DEVICE),cuda)
 	docker run --rm -it \
 		--gpus all \
 		-p $(PORT):50051 \
-		-v $(PROJECT_ROOT)/server:/app/server \
-		-v $(PROJECT_ROOT)/models:/app/models \
-		-v $(PROJECT_ROOT)/test_stand:/app/test_stand \
+		-v $(CURDIR)/server:/app/server \
+		-v $(CURDIR)/models:/app/models \
+		-v $(CURDIR)/test_stand:/app/test_stand \
 		-e STAND_MODEL=$(MODEL) \
 		-e STAND_DEVICE=$(DEVICE) \
 		-e STAND_PORT=50051 \
-		$(IMAGE_NAME):latest
+		$(IMAGE_NAME):$(MODEL)
 else
 	docker run --rm -it \
 		-p $(PORT):50051 \
-		-v $(PROJECT_ROOT)/server:/app/server \
-		-v $(PROJECT_ROOT)/models:/app/models \
-		-v $(PROJECT_ROOT)/test_stand:/app/test_stand \
+		-v $(CURDIR)/server:/app/server \
+		-v $(CURDIR)/models:/app/models \
+		-v $(CURDIR)/test_stand:/app/test_stand \
 		-e STAND_MODEL=$(MODEL) \
 		-e STAND_DEVICE=$(DEVICE) \
 		-e STAND_PORT=50051 \
-		$(IMAGE_NAME):latest
+		$(IMAGE_NAME):$(MODEL)
 endif
 
 # ── clean ────────────────────────────────────────────────────────────
@@ -244,8 +238,17 @@ clean:
 # Scaffold a new model: creates model.yaml + adapter .py.
 .PHONY: new-model
 new-model:
-	PYTHONPATH=$(PROJECT_ROOT) python3 -m server.model_manager.scaffold \
+ifeq ($(origin MODEL), command line)
+	PYTHONPATH=. python3 -m server.model_manager.scaffold \
 		--name $(MODEL) --adapter $(ADAPTER)
+else
+	PYTHONPATH=. python3 -m server.model_manager.scaffold
+endif
+# ── wizard ──────────────────────────────────────────────────────────
+# Interactive wizard for creating a new model (requires rich).
+.PHONY: wizard
+wizard:
+	PYTHONPATH=. python3 -m server.model_manager.scaffold
 
 # ── transcribe ──────────────────────────────────────────────────────
 # Quick CLI test — runs adapter directly, no gRPC server needed.
@@ -257,14 +260,14 @@ transcribe:
 	@echo "─ Transcribe test ($(IMG)) ────────────────────"
 ifeq ($(FILE),)
 	docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		--entrypoint "" \
 		$(IMG) \
 		python3 -m server.model_manager.transcribe \
 			--model $(MODEL) --device $(DEVICE) --silence 5
 else
 	docker run --rm \
-		-v $(PROJECT_ROOT)/models:/app/models \
+		-v $(CURDIR)/models:/app/models \
 		-v $(abspath $(FILE)):/tmp/audio_input \
 		--entrypoint "" \
 		$(IMG) \
@@ -277,6 +280,7 @@ endif
 help:
 	@echo "Usage:"
 	@echo "  make new-model MODEL=whisper ADAPTER=whisper  Scaffold new model"
+	@echo "  make wizard                          Interactive scaffold wizard"
 	@echo "  make build                           Build base image"
 	@echo "  make build-model MODEL=...           Build per-model image"
 	@echo "  make build-all                       Build base + all model images"

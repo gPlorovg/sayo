@@ -10,7 +10,7 @@
 services:
   # ── STT Server (test_stand) ────────────────────────────────────────
   stt-server:
-    image: test-stand:latest
+    image: ${TEST_IMAGE:-sayo:latest}
     environment:
       - STAND_MODEL=${MODEL:-mock}
       - STAND_DEVICE=${DEVICE:-cpu}
@@ -19,7 +19,7 @@ services:
     ports:
       - "50051:50051"
     volumes:
-      - ../models:/app/models
+      - ./models:/app/models
     # GPU support (only if DEVICE=cuda)
     deploy:
       resources:
@@ -37,7 +37,7 @@ services:
 
   # ── Plugin Simulator + Integration Tests ───────────────────────────
   test-runner:
-    image: test-stand:latest
+    image: ${TEST_IMAGE:-sayo:latest}
     entrypoint: ""
     environment:
       - STAND_HOST=stt-server
@@ -51,5 +51,5 @@ services:
     command: >
       python3 -m pytest test_stand/tests/test_integration.py -v -s --tb=short --log-cli-level=INFO 2>&1 | tee /app/test_stand/logs/integration_test.log
     volumes:
-      - ../models:/app/models
-      - ./logs:/app/test_stand/logs
+      - ./models:/app/models
+      - ./test_stand/logs:/app/test_stand/logs

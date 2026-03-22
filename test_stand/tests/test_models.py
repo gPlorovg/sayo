@@ -4,8 +4,6 @@ Unit tests for the STT adapter layer (via ModelRepository).
 Run::
 
     pytest test_stand/tests/test_models.py -v
-
-Supports both new per-model directory layout and legacy single config.yaml.
 """
 
 from __future__ import annotations
@@ -82,18 +80,6 @@ def real_repo() -> ModelRepository | None:
     real_dir = _root / "models"
     if real_dir.exists() and (real_dir / "models.yaml").exists():
         return ModelRepository.from_model_dir(real_dir)
-    return None
-
-
-@pytest.fixture(scope="module")
-def legacy_config_path() -> Path:
-    return _root / "server" / "model_manager" / "config.yaml"
-
-
-@pytest.fixture(scope="module")
-def legacy_repo(legacy_config_path) -> ModelRepository:
-    if legacy_config_path.exists():
-        return ModelRepository.from_config(legacy_config_path)
     return None
 
 

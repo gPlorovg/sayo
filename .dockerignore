@@ -8,6 +8,9 @@
 # Include what Dockerfile and Dockerfile.model need
 !server/
 !test_stand/
+!entrypoint.sh
+!Dockerfile*
+!requirements.txt
 
 # Exclude caches inside included dirs
 **/__pycache__

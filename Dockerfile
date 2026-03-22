@@ -13,7 +13,7 @@
 #   DEVICE      — pytorch device (default: cpu)
 #
 # Usage:
-#   docker build -t test-stand -f test_stand/Dockerfile ..
+#   docker build -t test-stand .
 #   docker run -v ./models:/app/models -p 50051:50051 test-stand
 # ============================================================================
 
@@ -61,7 +61,7 @@ VOLUME /app/models
 EXPOSE 50051
 
 # Entrypoint validates config + installs model deps + starts server
-COPY test_stand/entrypoint.sh /app/entrypoint.sh
+COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 
 ENTRYPOINT ["/app/entrypoint.sh"]

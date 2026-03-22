@@ -148,14 +148,12 @@ async def serve(model_name: str, device: str, port: int, models_dir: str):
     """Load model and start the gRPC server."""
     models_path = Path(models_dir)
 
-    if models_path.is_dir():
-        logger.info("Loading model repository from %s (per-model dirs)", models_path)
-        repo = ModelRepository.from_model_dir(models_path)
-    else:
-        # Fallback to legacy single config.yaml
-        legacy_config = _project_root / "server" / "model_manager" / "config.yaml"
-        logger.info("Falling back to legacy config: %s", legacy_config)
-        repo = ModelRepository.from_config(legacy_config)
+    if not models_path.is_dir():
+        logger.error("Models directory not found: %s", models_path)
+        raise FileNotFoundError(f"Models directory not found: {models_path}")
+
+    logger.info("Loading model repository from %s", models_path)
+    repo = ModelRepository.from_model_dir(models_path)
 
     logger.info("Creating adapter for '%s' on device '%s'...", model_name, device)
     adapter = repo.get(model_name, device=device, auto_load=True)

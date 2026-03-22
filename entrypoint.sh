@@ -14,12 +14,6 @@ echo "  Device: ${DEVICE}"
 echo "  Port:   ${PORT}"
 echo "============================================"
 
-# ── Ensure gRPC stubs exist (needed for dev mode with volume mounts) ─
-if [ ! -f /app/server/backend/src/generated/sayo_pb2.py ]; then
-    echo "gRPC stubs not found, generating..."
-    python3 -m server.backend.codegen
-fi
-
 # ── Validate config ──────────────────────────────────────────────────
 echo ""
 echo "Validating model configs..."

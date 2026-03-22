@@ -42,16 +42,14 @@ from server.model_manager.registry import ModelRepository
 
 
 def _build_repo(models_dir: str) -> ModelRepository:
-    """Build ModelRepository from either per-model dir or legacy config."""
+    """Build ModelRepository from per-model directory layout."""
     path = Path(models_dir)
 
-    if path.is_dir():
-        return ModelRepository.from_model_dir(path)
-    elif path.is_file() and path.suffix in (".yaml", ".yml"):
-        return ModelRepository.from_config(path)
-    else:
-        print(f"ERROR: '{models_dir}' is neither a directory nor a YAML file.", file=sys.stderr)
+    if not path.is_dir():
+        print(f"ERROR: Models directory not found: '{models_dir}'", file=sys.stderr)
         sys.exit(1)
+
+    return ModelRepository.from_model_dir(path)
 
 
 def cmd_pip(repo: ModelRepository, model: str) -> None:
@@ -190,7 +188,7 @@ def main() -> None:
     parser.add_argument(
         "--models-dir",
         default="/app/models",
-        help="Path to models/ directory or legacy config.yaml (default: /app/models)",
+        help="Path to models/ directory (default: /app/models)",
     )
     parser.add_argument(
         "--model", "-m",

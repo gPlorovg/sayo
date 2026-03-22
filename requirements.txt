@@ -1,0 +1,18 @@
+# ============================================================================
+# Project Root Requirements
+# ============================================================================
+# These dependencies are strictly for running local CLI commands, host-side
+# scripts, and developer tools like `make wizard`, `make new-model`, or
+# local executions of `deps_resolver.py`.
+#
+# Note: Model-specific runtime dependencies (like torch, nemo, gigaam) are 
+# dynamically resolved and installed inside Docker containers, NOT here!
+# ============================================================================
+
+# Required for interactive scaffolding (`make wizard`, `make new-model`)
+rich>=13.0.0
+
+# Required because running `-m server.model_manager.scaffold` loads the package `__init__.py`
+# which triggers `base.py` and adapter parsing, dragging in these core dependencies:
+numpy>=1.24.0
+PyYAML>=6.0
